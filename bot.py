@@ -440,4 +440,7 @@ async def delete_role_cmd(interaction: discord.Interaction, роль: discord.Ro
         await reject_not_admin(interaction)
         return
     me = interaction.guild.me if interaction.guild else None
-    if me is None or роль 
+        if me is None or роль >= me.top_role:
+        await interaction.response.send_message("Роль выше роли бота.", ephemeral=True)
+        return
+            
