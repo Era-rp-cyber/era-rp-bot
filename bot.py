@@ -3,6 +3,7 @@ import os
 import random
 import re
 import threading
+from typing import Optional
 
 import discord
 from discord import app_commands
@@ -23,13 +24,13 @@ def run_web():
 
 
 # --- Доступ к админ-командам (ЭРА РП) ---
-ALLOWED_USER_IDS: set[int] = set()
+ALLOWED_USER_IDS = set()
 
-ALLOWED_ROLE_IDS: set[int] = {
-    1581386641052934154,  # роль (добавлена позже)
-    1576685335725744304,  # роль (Владелец / Ст. администратор / Администратор)
-    1576685335725744306,  # роль (Владелец / Ст. администратор / Администратор)
-    1576685335725744307,  # роль (Владелец / Ст. администратор / Администратор)
+ALLOWED_ROLE_IDS = {
+    1581386641052934154,
+    1576685335725744304,
+    1576685335725744306,
+    1576685335725744307,
 }
 
 ALLOWED_ROLE_KEYWORDS = (
@@ -74,7 +75,6 @@ async def reject_not_admin(interaction: discord.Interaction):
 # --- Настройка бота ---
 intents = discord.Intents.default()
 intents.members = True
-intents.message_content = True
 
 
 class EraBot(discord.Client):
@@ -83,7 +83,10 @@ class EraBot(discord.Client):
         self.tree = app_commands.CommandTree(self)
 
     async def setup_hook(self):
-        await self.tree.sync()
+        try:
+            await self.tree.sync()
+        except Exception as e:
+            print(f"Ошибка синхронизации команд: {e}")
 
 
 bot = EraBot()
@@ -141,7 +144,7 @@ async def remove_role_cmd(interaction: discord.Interaction, участник: di
 
 @bot.tree.command(name="ник", description="Изменить никнейм участнику")
 @app_commands.describe(участник="Участник", новый_ник="Новый ник (пусто — сбросить)")
-async def nick_cmd(interaction: discord.Interaction, участник: discord.Member, новый_ник: str | None = None):
+async def nick_cmd(interaction: discord.Interaction, участник: discord.Member, новый_ник: Optional[str] = None):
     if not is_admin(interaction):
         await reject_not_admin(interaction)
         return
@@ -274,7 +277,7 @@ async def slowmode_cmd(interaction: discord.Interaction, секунды: int):
 
 @bot.tree.command(name="объявление", description="Отправить embed-объявление")
 @app_commands.describe(заголовок="Заголовок", текст="Текст", канал="Канал")
-async def announce_cmd(interaction: discord.Interaction, заголовок: str, текст: str, канал: discord.TextChannel | None = None):
+async def announce_cmd(interaction: discord.Interaction, заголовок: str, текст: str, канал: Optional[discord.TextChannel] = None):
     if not is_admin(interaction):
         await reject_not_admin(interaction)
         return
@@ -289,7 +292,7 @@ async def announce_cmd(interaction: discord.Interaction, заголовок: str
 
 @bot.tree.command(name="написать", description="Отправить текст от имени бота")
 @app_commands.describe(текст="Сообщение", канал="Канал")
-async def say_cmd(interaction: discord.Interaction, текст: str, канал: discord.TextChannel | None = None):
+async def say_cmd(interaction: discord.Interaction, текст: str, канал: Optional[discord.TextChannel] = None):
     if not is_admin(interaction):
         await reject_not_admin(interaction)
         return
@@ -307,9 +310,13 @@ async def unban_cmd(interaction: discord.Interaction, user_id: str, причин
     if not is_admin(interaction) or not interaction.guild:
         await reject_not_admin(interaction)
         return
-    user = discord.Object(id=int(user_id))
-    await interaction.guild.unban(user, reason=f"{причина} ({interaction.user})")
-    await interaction.response.send_message(f"Пользователь `{user_id}` разбанен.", ephemeral=True)
+    try:
+        uid = int(user_id)
+    except ValueError:
+        await interaction.response.send_message("Некорректный ID.", ephemeral=True)
+        return
+    await interaction.guild.unban(discord.Object(id=uid), reason=f"{причина} ({interaction.user})")
+    await interaction.response.send_message(f"Пользователь `{uid}` разбанен.", ephemeral=True)
 
 
 @bot.tree.command(name="таймаут_инфо", description="Проверить активный мут участника")
@@ -433,5 +440,4 @@ async def delete_role_cmd(interaction: discord.Interaction, роль: discord.Ro
         await reject_not_admin(interaction)
         return
     me = interaction.guild.me if interaction.guild else None
-    if me is None or роль >= me.top_role:
-        awa
+    if me is None or роль 
